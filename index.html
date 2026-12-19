@@ -51,7 +51,7 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
 #rotate{display:none;position:fixed;inset:0;z-index:4;background:#07111f;color:white;place-items:center;text-align:center;padding:30px}
 #rotate div{max-width:280px}#rotate b{font-size:20px}#rotate p{color:#b9d5e1;font-size:13px}
 #toast{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 170px);left:50%;transform:translateX(-50%);padding:8px 13px;font-size:12px;opacity:0;transition:opacity .2s}
-@media(orientation:portrait){#rotate{display:grid}#start{display:none!important}}
+@media(orientation:portrait){#rotate{display:grid}}
 @media(orientation:landscape){#rotate{display:none}}
 </style>
 </head>
@@ -85,6 +85,13 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
  <button id="play" class="primary">START GAME</button>
  <p style="font-size:10px;margin-bottom:0">Landscape · Touch controls · Best with headphones</p>
  </div></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
@@ -93,7 +100,14 @@ import { clone as cloneSkeleton } from 'https://cdn.jsdelivr.net/npm/three@0.160
 const root=document.getElementById('game');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87c8e3); scene.fog=new THREE.Fog(0x87c8e3,90,260);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+let renderer;
+try {
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+} catch (error) {
+ const startCard=document.getElementById('startCard');
+ startCard.innerHTML='<h1>NEON <span>COAST</span></h1><p>3D graphics could not start on this browser. Try Chrome, close other tabs, and reload the page.</p><p style="font-size:10px;color:#ffb1b1">WebGL initialization failed.</p>';
+ throw error;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace; root.appendChild(renderer.domElement);
