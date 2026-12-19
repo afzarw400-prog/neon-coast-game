@@ -15,7 +15,7 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
 #mission{position:absolute;top:calc(env(safe-area-inset-top) + 58px);left:12px;padding:8px 12px;font-size:12px;color:#e6f8ff}
 #speed{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 12px);padding:8px 12px;text-align:right;min-width:95px;font-weight:800}
 #speed strong{font-size:23px;color:var(--cyan);display:block;line-height:1.1}#speed small{font-size:9px;letter-spacing:1.5px;color:#b5d6e3}
-#hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 15px);transform:translateX(-50%);padding:8px 12px;font-size:11px;white-space:nowrap;color:#e9fbff}
+#wanted{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 76px);padding:6px 10px;font-size:10px;letter-spacing:1.5px;color:#ffb1b1;display:none}\n#hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 15px);transform:translateX(-50%);padding:8px 12px;font-size:11px;white-space:nowrap;color:#e9fbff}
 #controls{position:absolute;inset:0;display:none;pointer-events:none}
 #stick{position:absolute;left:22px;bottom:calc(env(safe-area-inset-bottom) + 22px);width:126px;height:126px;border-radius:50%;background:#07152288;border:1px solid #9beaff66;pointer-events:auto;touch-action:none}
 #nub{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:linear-gradient(145deg,#6df1ffdd,#1687b9dd);border:1px solid #d5fbff;box-shadow:0 3px 18px #00cfff55}
@@ -24,7 +24,7 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
 #gas{right:22px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:76px;height:76px;color:#7ff6c8;font-size:12px}
 #brake{right:108px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:62px;height:62px;font-size:11px}
 #action{right:24px;bottom:calc(env(safe-area-inset-bottom) + 116px);width:66px;height:66px;color:#ffe58b;font-size:11px}
-#jump{right:108px;bottom:calc(env(safe-area-inset-bottom) + 104px);width:58px;height:58px;font-size:11px}
+#jump{right:108px;bottom:calc(env(safe-area-inset-bottom) + 104px);width:58px;height:58px;font-size:11px}\n#missionBtn{right:190px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:54px;height:54px;font-size:10px;color:#ffb1b1}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#07111dcc,#07111f99),radial-gradient(ellipse at 50% 65%,#ef7a4a55,transparent 55%);z-index:5}
 #startCard{width:min(88vw,420px);padding:28px 22px;text-align:center}
 #startCard h1{margin:0;font-size:clamp(30px,8vw,48px);letter-spacing:2px;line-height:1;color:#fff;text-shadow:0 0 24px #2ddfff66}
@@ -43,11 +43,11 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
  <div id="brand" class="panel">NEON COAST <span style="color:#fff;font-weight:500">/ OPEN WORLD</span></div>
  <div id="mission" class="panel">MISSION 01 · Explore the coast</div>
  <div id="hint" class="panel">Find the red sports car · Tap ENTER</div>
- <div id="speed" class="panel"><strong>0</strong><small>KM/H</small></div>
+ <div id="speed" class="panel"><strong>0</strong><small>KM/H</small></div><div id="wanted" class="panel">WANTED ★</div>
  <div id="controls">
   <div id="stick"><div id="nub"></div></div>
   <button id="gas" class="btn">GAS</button><button id="brake" class="btn">BRAKE</button>
-  <button id="action" class="btn">ENTER</button><button id="jump" class="btn">JUMP</button>
+  <button id="action" class="btn">ENTER</button><button id="jump" class="btn">JUMP</button><button id="missionBtn" class="btn">ALERT</button>
  </div>
  <div id="toast" class="panel"></div>
 </div>
@@ -103,6 +103,33 @@ function palm(x,z){
 for(let z=-100;z<128;z+=17){palm(-8,z);palm(8,z)}
 // distant skyline
 for(let i=0;i<35;i++){const x=(Math.random()-.5)*230,z=-125-Math.random()*65,h=12+Math.random()*35;box('distant skyline',x,h/2,z,8,h,8,[mats.blue,mats.peach,mats.white][i%3],false)}
+
+// Moving traffic: lightweight low-poly vehicles on the boulevard.
+const trafficCars=[];
+function makeTrafficCar(color,z,speed,lane){
+ const g=new THREE.Group();g.position.set(lane,.55,z);scene.add(g);
+ const bm=mat(color,.42,.12), win=mat(0x17394a,.25,.25);
+ const b=new THREE.Mesh(new THREE.BoxGeometry(1.8,.55,3.5),bm);b.castShadow=true;g.add(b);
+ const c=new THREE.Mesh(new THREE.BoxGeometry(1.35,.55,1.5),win);c.position.set(0,.48,-.15);g.add(c);
+ for(const x of [-.93,.93])for(const zz of [-1.05,1.05]){
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.18,10),mats.rubber);w.rotation.z=Math.PI/2;w.position.set(x,-.23,zz);g.add(w);
+ }
+ trafficCars.push({g,speed,lane});
+}
+makeTrafficCar(0x2878b9,-95,10,-3.4);makeTrafficCar(0xe6bd38,-48,8,3.4);
+makeTrafficCar(0xeeeeee,38,12,-3.4);makeTrafficCar(0x31a879,92,9,3.4);
+
+// Pedestrians: simple original capsule characters strolling on sidewalks.
+const walkers=[];
+function makeWalker(x,z,phase){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.55,3,7),mat([0x8e4dba,0xe4a33b,0x287e86,0xd65b65][phase%4]));
+ torso.position.y=.83;g.add(torso);
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.17,9,8),mat(0xb97d5c));h.position.y=1.48;g.add(h);
+ walkers.push({g,phase,originX:x,originZ:z});
+}
+for(let i=0;i<12;i++)makeWalker(i%2===0?-9.4:9.4,-88+i*17,i);
+
 // car
 const car=new THREE.Group();car.position.set(3,.8,-9);scene.add(car);
 const body=new THREE.Mesh(new THREE.BoxGeometry(2.25,.72,4.3),mats.red);body.castShadow=true;car.add(body);
@@ -121,6 +148,21 @@ const legMat=mat(0x202b43);for(const x of [-.2,.2]){const leg=new THREE.Mesh(new
 // collision helper
 function blocked(x,z,r=.65){return obstacles.some(o=>Math.abs(x-o.x)<o.hx+r&&Math.abs(z-o.z)<o.hz+r)}
 let started=false,driving=false,joy={x:0,y:0},gas=false,brake=false,jump=false,vy=0,carSpeed=0,heading=0,camYaw=0;
+let wanted=false,policeActive=false,policeGroup=null;
+document.getElementById('missionBtn').addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ wanted=true;policeActive=true;
+ document.getElementById('wanted').style.display='block';
+ if(!policeGroup){
+  policeGroup=new THREE.Group();scene.add(policeGroup);
+  const pb=new THREE.Mesh(new THREE.BoxGeometry(2,.65,3.8),mat(0x182b42,.4,.15));policeGroup.add(pb);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.4,.42,1.5),mat(0xe8edf2));roof.position.y=.48;policeGroup.add(roof);
+  const lightbar=new THREE.Mesh(new THREE.BoxGeometry(1.25,.15,.35),mat(0x2b8cff,.25,.2));lightbar.position.set(0,.78,-.15);policeGroup.add(lightbar);
+  policeGroup.position.set(-12,.6,-30);
+ }
+ toast('Wanted level active! Lose the patrol car.');
+});
+
 const speedEl=document.querySelector('#speed strong'),hint=document.querySelector('#hint'),actionBtn=document.querySelector('#action');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.opacity=0,1500)}
@@ -146,11 +188,30 @@ jumpBtn.addEventListener('lostpointercapture',()=>jump=false);
 addEventListener('keydown',e=>{if(e.code==='KeyE')enterExit();if(e.code==='Space')jump=true;if(e.code==='ArrowUp'||e.code==='KeyW')gas=true;if(e.code==='ArrowDown'||e.code==='KeyS')brake=true});
 addEventListener('keyup',e=>{if(e.code==='Space')jump=false;if(e.code==='ArrowUp'||e.code==='KeyW')gas=false;if(e.code==='ArrowDown'||e.code==='KeyS')brake=false});
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
-document.getElementById('play').addEventListener('click',()=>{started=true;document.getElementById('start').style.display='none';document.getElementById('controls').style.display='block';toast('Explore the boulevard!')});
+document.getElementById('play').addEventListener('click',()=>{started=true;document.getElementById('start').style.display='none';document.getElementById('controls').style.display='block';toast('Traffic and pedestrians are active. Explore the coast!')});
 const clock=new THREE.Clock();
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  if(started){
+
+  // Ambient traffic and pedestrian motion.
+  trafficCars.forEach(t=>{
+   t.g.position.z += t.speed*dt;
+   if(t.g.position.z>125)t.g.position.z=-115;
+  });
+  walkers.forEach(w=>{
+   w.g.position.z += Math.sin(w.phase+clock.elapsedTime*.45)*.006;
+   w.g.position.x = w.originX + Math.sin(clock.elapsedTime*.45+w.phase)*.65;
+  });
+  if(policeActive && policeGroup){
+   const focus=driving?car:player;
+   const to=focus.position.clone().sub(policeGroup.position);to.y=0;
+   if(to.length()>2){
+    const dir=to.normalize();policeGroup.position.addScaledVector(dir,dt*(wanted?8:0));
+    policeGroup.rotation.y=Math.atan2(dir.x,dir.z);
+   }
+   if(policeGroup.position.distanceTo(focus.position)<5){carSpeed*=.96;toast('Police nearby! Keep moving.');}
+  }
   if(!driving){
    const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
    const move=new THREE.Vector3(joy.x,0,-joy.y);
