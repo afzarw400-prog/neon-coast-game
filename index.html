@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
-<title>Neon Coast — Open World Prototype</title>
+<title>Neon Coast V0.5 — Open World</title>
 <style>
 :root{--cyan:#42e8ff;--glass:rgba(6,17,31,.72);--line:rgba(140,230,255,.35)}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111f;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;touch-action:none}
@@ -58,7 +58,7 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
 <body>
 <div id="game"></div>
 <div id="hud">
- <div id="brand" class="panel">NEON COAST <span style="color:#fff;font-weight:500">/ OPEN WORLD</span></div>
+ <div id="brand" class="panel">NEON COAST <span style="color:#fff;font-weight:500">/ V0.5 OPEN WORLD</span></div>
  <div id="mission" class="panel">MISSION 01 · Explore the coast</div>
  <div id="hint" class="panel">Find the red sports car · Tap ENTER</div>
  <div id="speed" class="panel"><strong>0</strong><small>KM/H</small></div><div id="wanted" class="panel">WANTED ★</div>
@@ -87,6 +87,8 @@ canvas{display:block;width:100%;height:100%}#game{position:fixed;inset:0}
  </div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
 const root=document.getElementById('game');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87c8e3); scene.fog=new THREE.Fog(0x87c8e3,90,260);
@@ -154,7 +156,7 @@ function makeWalker(x,z,phase){
  const h=new THREE.Mesh(new THREE.SphereGeometry(.17,9,8),mat(0xb97d5c));h.position.y=1.48;g.add(h);
  walkers.push({g,phase,originX:x,originZ:z});
 }
-for(let i=0;i<12;i++)makeWalker(i%2===0?-9.4:9.4,-88+i*17,i);
+for(let i=0;i<6;i++)makeWalker(i%2===0?-9.4:9.4,-88+i*34,i);
 
 // car
 const car=new THREE.Group();car.position.set(3,.8,-9);scene.add(car);
@@ -172,6 +174,38 @@ const shirt=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,4,8),mat(0x176a91));
 const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),mat(0xb87955));head.position.y=1.85;player.add(head);
 const legMat=mat(0x202b43);const legs=[];for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.55,3,6),legMat);leg.position.set(x,.42,0);player.add(leg);legs.push(leg)}
 const arms=[];for(const x of [-.48,.48]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.58,3,6),mat(0xb87955));arm.position.set(x,1.12,0);arm.rotation.z=x<0?-.18:.18;player.add(arm);arms.push(arm)}
+
+// High-detail CC0 human characters. Models are streamed on demand so the HTML stays small.
+// Source: Grab3D Man Base Mesh and Woman Base Mesh, CC0 1.0.
+const characterMixers=[];
+const characterLoader=new GLTFLoader();
+const CHARACTER_URLS={
+ male:'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb',
+ female:'https://grab3d.com/dl/woman-base-character-rigged/woman-base-character-rigged.glb'
+};
+function fitHuman(model,height=1.78){
+ const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0){const scale=height/size.y;model.scale.setScalar(scale);}
+ const fitted=new THREE.Box3().setFromObject(model), center=fitted.getCenter(new THREE.Vector3());
+ model.position.x-=center.x;model.position.z-=center.z;model.position.y-=fitted.min.y;
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.roughness=Math.max(.48,o.material.roughness??.7)}}});
+}
+function attachHuman(target,gltf,height=1.78){
+ const model=cloneSkeleton(gltf.scene);fitHuman(model,height);target.clear();target.add(model);
+ const mixer=new THREE.AnimationMixer(model);let idle=null,walk=null,runClip=null;
+ for(const clip of gltf.animations||[]){const n=clip.name.toLowerCase();if(n.includes('idle'))idle=clip;if(n.includes('walk'))walk=clip;if(n.includes('run'))runClip=clip;}
+ const chosen=idle||walk||(gltf.animations||[])[0];if(chosen){const action=mixer.clipAction(chosen);action.play();}
+ characterMixers.push({mixer,target,walk,runClip,idle,active:null});
+ return model;
+}
+function loadHuman(url){return new Promise((resolve,reject)=>characterLoader.load(url,resolve,undefined,reject));}
+Promise.allSettled([loadHuman(CHARACTER_URLS.male),loadHuman(CHARACTER_URLS.female)]).then(results=>{
+ const male=results[0].status==='fulfilled'?results[0].value:null;
+ const female=results[1].status==='fulfilled'?results[1].value:null;
+ if(male){attachHuman(player,male,1.78);walkers.forEach((w,i)=>attachHuman(w.g,(i%3===1&&female)?female:male,i%3===1?1.68:1.78));toast('High-detail CC0 characters loaded');}
+ else if(female){attachHuman(player,female,1.68);walkers.forEach(w=>attachHuman(w.g,female,1.68));toast('High-detail CC0 characters loaded');}
+ else {toast('Character pack unavailable — using fallback characters');console.warn('Could not load CC0 character models.');}
+}).catch(err=>console.warn('Character loading error',err));
 // collision helper
 function blocked(x,z,r=.65){return obstacles.some(o=>Math.abs(x-o.x)<o.hx+r&&Math.abs(z-o.z)<o.hz+r)}
 let started=false,driving=false,joy={x:0,y:0},gas=false,brake=false,jump=false,run=false,handbrake=false,vy=0,carSpeed=0,heading=0,camYaw=0;
@@ -215,7 +249,7 @@ document.getElementById('kick').addEventListener('pointerdown',e=>{e.preventDefa
 const steering=document.getElementById('steeringWheel');
 steering.addEventListener('pointerdown',e=>{e.preventDefault();steerPointer=e.pointerId;steering.setPointerCapture(e.pointerId);updateSteering(e)});
 steering.addEventListener('pointermove',e=>{if(e.pointerId===steerPointer)updateSteering(e)});
-function updateSteering(e){const r=steering.getBoundingClientRect(),cx=r.left+r.width/2;joy.x=clamp((e.clientX-cx)/(r.width*.42),-1,1);steering.style.transform=`rotate(${joy.x*115}deg)`}
+function updateSteering(e){const r=steering.getBoundingClientRect(),cx=r.left+r.width/2;joy.x=clamp((e.clientX-cx)/(r.width*.42),-1,1);steering.style.transform=`rotate(${-joy.x*115}deg)`}
 function releaseSteering(e){if(e.pointerId===steerPointer){steerPointer=null;joy.x=0;steering.style.transform='rotate(0deg)'}}
 steering.addEventListener('pointerup',releaseSteering);steering.addEventListener('pointercancel',releaseSteering);
 const jumpBtn=document.getElementById('jump');
@@ -232,6 +266,13 @@ function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  if(started){
 
+  // Imported high-detail character animation mixers.
+  characterMixers.forEach(entry=>{
+   const isMoving=entry.target===player?(!driving&&joy.x*joy.x+joy.y*joy.y>.04):true;
+   const wantedClip=entry.target===player?(run&&entry.runClip?entry.runClip:(isMoving&&entry.walk?entry.walk:entry.idle||entry.walk)):(entry.walk||entry.idle);
+   if(wantedClip&&entry.active!==wantedClip){entry.mixer.stopAllAction();entry.mixer.clipAction(wantedClip).play();entry.active=wantedClip;}
+   entry.mixer.update(dt);
+  });
   // Ambient traffic and pedestrian motion.
   trafficCars.forEach(t=>{
    t.g.position.z += t.speed*dt;
@@ -252,18 +293,18 @@ function animate(){
   }
   if(!driving){
    const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-   const move=new THREE.Vector3(joy.x,0,-joy.y);
+   const move=new THREE.Vector3(-joy.x,0,joy.y);
    if(move.lengthSq()>.02){const angle=Math.atan2(move.x,move.z);player.rotation.y=angle;const walkSpeed=run?9:5;const nx=player.position.x+move.x*walkSpeed*dt,nz=player.position.z+move.z*walkSpeed*dt;if(!blocked(nx,nz)){player.position.x=nx;player.position.z=nz}}
    if(jump&&player.position.y<=.02)vy=7.5;vy-=18*dt;
     const attacking=performance.now()<attackUntil;
-    arms[0].rotation.x=attacking&&attackType==='punch'?-1.9:0;arms[1].rotation.x=attacking&&attackType==='punch'?-1.9:0;
-    arms[0].rotation.z=attacking&&attackType==='punch'?-.65:-.18;arms[1].rotation.z=attacking&&attackType==='punch'?.65:.18;
-    legs[0].rotation.x=attacking&&attackType==='kick'?-1.35:0;legs[1].rotation.x=attacking&&attackType==='kick'?-1.35:0;player.position.y=Math.max(0,player.position.y+vy*dt);if(player.position.y===0)vy=0;
+    if(arms.length===2){arms[0].rotation.x=attacking&&attackType==='punch'?-1.9:0;arms[1].rotation.x=attacking&&attackType==='punch'?-1.9:0;arms[0].rotation.z=attacking&&attackType==='punch'?-.65:-.18;arms[1].rotation.z=attacking&&attackType==='punch'?.65:.18;}
+    if(legs.length===2){legs[0].rotation.x=attacking&&attackType==='kick'?-1.35:0;legs[1].rotation.x=attacking&&attackType==='kick'?-1.35:0;}
+    player.position.y=Math.max(0,player.position.y+vy*dt);if(player.position.y===0)vy=0;
    if(player.position.distanceTo(car.position)<5){hint.textContent='RED SPORTS CAR · TAP ENTER';actionBtn.textContent='ENTER'}else{hint.textContent='Explore the coast · Find the red car';actionBtn.textContent='ENTER'}
   }else{
    if(gas)carSpeed+=19*dt;else if(brake)carSpeed-=23*dt;else carSpeed*=Math.pow(handbrake?.78:.94,dt*60);if(handbrake)carSpeed*=Math.pow(.88,dt*60);
    carSpeed=clamp(carSpeed,-9,29);
-   const steer=joy.x+( (keysLeft? -1:0)+(keysRight?1:0) );
+   const steer=-joy.x+( (keysLeft? -1:0)+(keysRight?1:0) );
    car.rotation.y+=steer*1.65*dt*Math.sign(carSpeed||1)*Math.min(1,Math.abs(carSpeed)/4);
    const nx=car.position.x+Math.sin(car.rotation.y)*carSpeed*dt,nz=car.position.z+Math.cos(car.rotation.y)*carSpeed*dt;
    if(!blocked(nx,nz,1.2)){car.position.x=nx;car.position.z=nz}else carSpeed*=.25;
